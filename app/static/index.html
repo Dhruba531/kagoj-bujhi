@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123c32">
+<meta name="description" content="কাগজের ছবি তুলুন, সহজ বাংলায় শুনুন কী লেখা আছে, কী করতে হবে, কবের মধ্যে।">
+<title>কাগজ বুঝি</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123c32'/><path d='M9 6h10l5 5v15H9z' fill='white'/><path d='M7 15h15v5H7z' fill='%23ffe14d'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400..800&family=Tiro+Bangla&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+
+<div id="desk">
+  <div id="samples"><p>নমুনা কাগজে চাপ দিয়ে দেখুন</p></div>
+  <div id="paper" aria-label="আপনার কাগজ"></div>
+</div>
+
+<div id="panel">
+  <header>
+    <b class="brand"><mark>কাগজ</mark> বুঝি</b>
+    <button id="again" type="button">নতুন কাগজ</button>
+  </header>
+
+  <main>
+    <section id="home">
+      <h1>কঠিন কাগজ,<br><mark>সহজ বাংলায়</mark> শুনুন</h1>
+      <p class="lead">চিঠি, বিল বা নোটিশের ছবি দিন। কী লেখা আছে, কী করতে হবে আর কবের মধ্যে, পড়ে শোনাব।</p>
+      <div class="pick">
+        <label class="big touch" for="camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>ছবি তুলুন
+        </label>
+        <input class="file" type="file" id="camera" accept="image/*" capture="environment">
+        <label class="big second" for="gallery">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>ছবি বা PDF বেছে নিন
+        </label>
+        <input class="file" type="file" id="gallery" accept="image/*,application/pdf">
+      </div>
+      <p class="mouse">ফাইলটা এই পাতায় টেনে এনেও ছাড়তে পারেন।</p>
+      <p class="note">এই অ্যাপ আপনার কাগজ জমা রাখে না। পড়ার জন্য কাগজটা Sarvam AI-এর কাছে যায়, তারা কিছুদিন রাখতে পারে। তাই খুব গোপন কাগজ দেবেন না।</p>
+    </section>
+
+    <section id="working" role="status">
+      <p class="step" id="step1">কাগজটা পড়ছি</p>
+      <p class="step" id="step2">সহজ করে বোঝাচ্ছি</p>
+    </section>
+
+    <section id="problem" role="alert">
+      <h1 id="problem-text"></h1>
+      <button id="retry" class="big" type="button">আবার চেষ্টা করুন</button>
+    </section>
+
+    <section id="result">
+      <div id="scam"></div>
+      <h1 id="topic"></h1>
+      <p id="sender"></p>
+      <button id="play" class="big" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg><span>পুরোটা শুনুন</span></button>
+      <button id="film" class="big" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 11 6-3.5v9L15 13"/></svg><span>ভিডিও বানান</span></button>
+      <div id="video"></div>
+      <p class="hint">যেকোনো লেখায় চাপ দিন। সেটা শুনবেন, আর কাগজের কোথায় আছে দেখবেন।</p>
+      <div id="body"></div>
+      <h2>আর কিছু জানতে চান?</h2>
+      <div id="chips"></div>
+      <div id="chat" aria-live="polite"></div>
+      <p class="note">এখানে শুধু কাগজের কথা বোঝানো হয়েছে। এটা আইন, চিকিৎসা বা টাকাপয়সার পরামর্শ নয়। বড় সিদ্ধান্তের আগে অফিসে গিয়ে জেনে নিন।</p>
+    </section>
+  </main>
+
+  <form id="ask">
+    <input id="typed" type="text" maxlength="400" placeholder="প্রশ্ন বলুন বা লিখুন" aria-label="আপনার প্রশ্ন" autocomplete="off" enterkeyhint="send">
+    <button id="mic" type="button" aria-label="মুখে প্রশ্ন করুন"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="send" type="submit" aria-label="প্রশ্ন পাঠান"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+  </form>
+</div>
+
+<div id="drop">এখানে ছেড়ে দিন</div>
+<audio id="audio"></audio>
+<script src="app.js"></script>
+</body>
+</html>
