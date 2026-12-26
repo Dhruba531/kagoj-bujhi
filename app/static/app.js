@@ -93,16 +93,22 @@ async function drawPage(src, info, hidden) {
 }
 
 async function layPaper(photo) {
-  const pages = await Promise.all(paper.pages.map(async (info, n) => {
+  const mine = current;
+  const { pages: infos, hidden: secrets } = paper;
+  const pages = await Promise.all(infos.map(async (info, n) => {
     const src = info.image || (n === 0 ? photo : null);
-    const hidden = paper.hidden.filter((h) => h.page === n).flatMap((h) => h.rects);
-    if (!src) return el("div", "page", el("div", "ink"));
-    const img = await load(await drawPage(src, info, hidden));
+    const hidden = secrets.filter((h) => h.page === n).flatMap((h) => h.rects);
+    const img = src && await drawPage(src, info, hidden).then(load).catch(() => null);
+    if (!img) return el("div", "page", el("div", "ink"));  // the explanation doesn't need the picture
     // Sarvam's positions only fit if it saw the page in the same shape.
-    paper.pages[n].fits = Math.abs(img.naturalWidth / img.naturalHeight / info.shape - 1) < 0.03;
+    info.fits = Math.abs(img.naturalWidth / img.naturalHeight / info.shape - 1) < 0.03;
     img.alt = `কাগজের ${bn(n + 1)} নম্বর পাতা`;
     return el("div", "page", img, el("div", "ink"));
   }));
+  if (mine !== current) {  // another paper may be on the desk by now
+    for (const page of pages) URL.revokeObjectURL(page.querySelector("img")?.src);
+    return;
+  }
   clearPaper();
   $("paper").append(...pages);
 }
@@ -292,7 +298,7 @@ async function openPaper(getFile, sample = false) {
     step(2);
     const waiting = api("explain", { lines: paper.lines, unsure: paper.unsure });
     waiting.catch(() => {});
-    await layPaper(photo).catch(clearPaper);  // the explanation doesn't need the picture
+    await layPaper(photo);
     const card = await waiting;
     if (mine !== current) return;
     show("result");
@@ -359,6 +365,9 @@ function unsaidMoney(amounts, story) {
   if (total) return heard(total) ? [] : [total];
   return amounts.some(heard) ? [] : amounts.slice(0, 4);
 }
+
+// A long PDF is explained only up to a point. Someone who can't read must hear that too.
+const cutNote = () => `কাগজটা অনেক লম্বা। ${bn(paper.cut)} নম্বর পাতা থেকে সবটা আমি পড়িনি। ওই পাতাগুলো আলাদা করে দিন, বা কাউকে দেখান।`;
 
 const NOT_SURE = " এই তথ্যটা নিয়ে আমি নিশ্চিত নই। কাগজের সঙ্গে মিলিয়ে নিন।";
 
@@ -473,6 +482,7 @@ function render(card) {
   }
   const unclear = [...card.unclear];
   if (paper.partial) unclear.unshift("কাগজের কিছু অংশ পড়া যায়নি।");
+  if (paper.cut) unclear.unshift(cutNote());
   if (unclear.length) body.push(el("div", "unclear", el("b", "", "যা ঠিকমতো পড়া যায়নি"), ...unclear.map((t) => el("div", "", t))));
   $("body").replaceChildren(...body);
 
@@ -503,6 +513,7 @@ function render(card) {
     const unsaid = others.filter((d) => daysLeft(d.date_iso) >= 0 && !story.some((s) => saysDay(s.text, d.date_iso))).slice(0, 2);
     if (unsaid.length) story.push({ text: `কাগজে আরও তারিখ আছে: ${unsaid.map((d) => dateText(d.date_iso)).join(", ")}। সেগুলোও দেখে নিন।`, sources: unsaid.flatMap((d) => d.sources), label: "আরও তারিখ" });
     if ([...card.summary, ...card.actions].some((i) => i.check)) story.push({ text: "কিছু সংখ্যা নিয়ে আমি নিশ্চিত নই। সেগুলো কাগজের সঙ্গে মিলিয়ে নিন।", label: "মিলিয়ে নিন" });
+    if (paper.cut) story.push({ text: cutNote(), label: "বাকি পাতা" });
   }
 
   const chips = isScam ? ["কেন সন্দেহ হচ্ছে?", "কে পাঠিয়েছে?"]
@@ -620,6 +631,7 @@ async function ask(getQuestion) {
     const reply = await api("ask", { lines: paper.lines, unsure: paper.unsure, question, suspicious });
     if (mine !== current) return;
     reply.safe = true;
+    if (paper.cut && !reply.found && !reply.as_is) reply.text += " তবে " + cutNote();  // it may be on a page that was left out
     if (isScam && !reply.warned) reply.text += " কিন্তু সাবধান, এই কাগজটা প্রতারণা হতে পারে। টাকা পাঠাবেন না, পিন কাউকে দেবেন না।";
     const node = item(reply);
     a.className = "a";

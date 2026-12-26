@@ -124,14 +124,17 @@ Three earlier sets of 24 questions about days and hours gave 36, 34 and 31 of 48
 - It gave the fine as the whole price after the last date.
 - It answered "yes" to a postponed exam, and read a diagnosis out of a lab report.
 - It made up what happens if an operation is not done, and left the instalment out of the explanation of a loan.
+- It explained a filled-in PDF form as an empty one, because Sarvam Vision does not see what was typed into the boxes. The form is now turned into plain pages first.
+- It read a very long PDF and then refused to explain it.
 
-The cases are in `tests/`: 859 offline tests, which need no key. In repeated runs on the worst papers, 3 scam letters were flagged 27 times out of 27, prescriptions gave no dose 10 times out of 10, and a school notice with a merchant number was left alone 7 times out of 7.
+The cases are in `tests/`: 863 offline tests, which need no key. In repeated runs on the worst papers, 3 scam letters were flagged 27 times out of 27, prescriptions gave no dose 10 times out of 10, and a school notice with a merchant number was left alone 7 times out of 7.
 
 **What is still weak**
 
 - Not tested yet: real bills, prescriptions and scam letters, and real people asking about their own papers.
 - Six real pages were read: a crumpled exam paper photographed by hand, a phone scan, a government notice, two pages of school notes and a page of mixed Bangla and English handwriting. The printed pages were mostly right, but one Bangla word in the notice was misread (ডিডিও as ভিডিও) with no warning. The Bangla handwriting was read badly, also with no warning.
 - Some right sentences are still marked "not sure", mostly when the model cites the line next to the one it read. A sum that is not printed on the paper is marked too, unless it is one of the simple ones that are done again in code.
+- A PDF with more than 1,500 lines or 60,000 letters is explained only up to that point. The app says from which page something is left out.
 - Some papers count back from an event, such as "up to 12 hours before departure". The model often counts this wrong, so these answers are marked "not sure".
 - The video has been tried only in Chrome on a Mac, not on a phone.
 - 31 recordings of real people were sent through the microphone step ([source](https://huggingface.co/datasets/meetkai/bengali-asr-eval): Simple Voice Questions, CC BY 4.0, and Ben-10, CC0). They are general questions and talk, not questions about papers.

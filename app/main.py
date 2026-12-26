@@ -11,6 +11,7 @@ from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import date
+from itertools import accumulate
 from pathlib import Path
 from threading import Lock
 
@@ -33,6 +34,7 @@ log = logging.getLogger("kagoj")
 MAX_PAPER = 12 * 1024 * 1024
 MAX_AUDIO = 5 * 1024 * 1024
 MAX_PAGES = 20  # Sarvam's own limit
+MAX_LINES, MAX_LETTERS = 1500, 60_000  # of one paper, for Sarvam 105B
 PER_MINUTE = 90  # one paper takes about 10: read, explain, and a sound for each sentence
 DAILY_CAP = int(os.environ.get("DAILY_CALL_CAP", "600"))  # very roughly 200 to 300 credits a day
 VISITOR_SHARE = 3  # one visitor can use a third of that, about 12 papers, so nobody can use up everyone's day
@@ -245,21 +247,34 @@ def read(request: Request, file: UploadFile = File()):
     if count > MAX_PAGES:
         raise PaperError("too_long")
     _spend(sarvam.readings(count) * count)
+    data = pdf.flat(data)
     with ThreadPoolExecutor(1) as pool:
         images = pool.submit(pdf.page_images, data)
         paper = sarvam.read_paper(data, name, mime, count)
         for page, image in zip(paper["pages"], images.result()):
             if image:
                 page["image"] = image
-    return paper
+    return _that_fits(paper)
+
+
+def _that_fits(paper: dict) -> dict:
+    """A long PDF can have more text than /api/explain takes. Then its first part is explained, and "cut" is the
+    page from which something is left out. It used to be read, paid for and refused, again at each new try."""
+    lines, places = paper["lines"], paper["places"]
+    keep = min(MAX_LINES, sum(letters <= MAX_LETTERS for letters in accumulate(map(len, lines))))
+    if keep == len(lines):
+        return paper
+    page = next((p["page"] for p in places[keep:] if p), len(paper["pages"]) - 1)
+    return {**paper, "lines": lines[:keep], "places": places[:keep], "cut": page + 1,
+            "unsure": {n: numbers for n, numbers in paper["unsure"].items() if n <= keep}}
 
 
 class Paper(BaseModel):
-    lines: list[str] = Field(min_length=1, max_length=1500)
-    unsure: dict[int, list[str]] = Field(default={}, max_length=1500)  # as /api/read returned it
+    lines: list[str] = Field(min_length=1, max_length=MAX_LINES)
+    unsure: dict[int, list[str]] = Field(default={}, max_length=MAX_LINES)  # as /api/read returned it
 
     def checked(self) -> list[str]:
-        if sum(map(len, self.lines)) > 60_000:
+        if sum(map(len, self.lines)) > MAX_LETTERS:
             raise PaperError("too_big")
         return self.lines
 

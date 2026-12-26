@@ -1,12 +1,14 @@
 """Checks the page itself in Chrome, at phone size, with stand-in replies: the Back button, questions,
-the microphone, a lost connection, and the video. Needs Google Chrome, but no key and no credits.
+the microphone, a lost connection, PDFs, and the video. Needs Google Chrome, but no key and no credits.
 uv run --with playwright python -m scripts.check_page"""
 
+import io
 import os
 import threading
 import time
 
 import uvicorn
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from app import main, sarvam
@@ -108,6 +110,57 @@ def microphone_and_network(page, paper) -> None:
     check("no sideways scroll", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
 
 
+def pdfs(page, paper) -> None:
+    def give(pg, colour: str, pages: int = 2) -> None:
+        first, *rest = [Image.new("RGB", (1440, 2006), colour) for _ in range(pages)]
+        out = io.BytesIO()
+        first.save(out, "PDF", save_all=True, append_images=rest)
+        pg.set_input_files("#gallery", {"name": "a.pdf", "mimeType": "application/pdf", "buffer": out.getvalue()})
+
+    done = lambda pg: pg.wait_for_function("['result', 'problem'].includes(document.body.dataset.screen)")
+    pictures = lambda pg: pg.evaluate("""() => [...document.querySelectorAll("#paper .page")].map((page) => {
+        const img = page.querySelector("img"), ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+        if (!img) return "none";
+        ctx.drawImage(img, 0, 0, 1, 1);
+        const [red, , blue] = ctx.getImageData(0, 0, 1, 1).data;
+        return red > blue ? "red" : "blue";
+    })""")
+    # The nth picture to load is slow, or fails, as on a phone that runs out of memory.
+    pictures_that = lambda pg, first, last, what: pg.evaluate(f"""() => {{
+        const real = Image.prototype.decode;
+        let n = 0;
+        Image.prototype.decode = async function () {{ if (++n >= {first} && n <= {last}) {what}; return real.call(this); }};
+    }}""")
+
+    pg = page()
+    pictures_that(pg, 1, 1, "throw new Error('decode')")
+    give(pg, "blue")
+    done(pg)
+    check("a page that can't be drawn doesn't lose the explanation", (pg.evaluate("document.body.dataset.screen"), sorted(pictures(pg))), ("result", ["blue", "none"]))
+    pg.locator("#film").tap()
+    pg.wait_for_selector("#video video")
+    check("and its video can still be made", pg.locator("#video video").count(), 1)
+
+    pg = page()
+    pictures_that(pg, 1, 2, "await new Promise((done) => setTimeout(done, 1200))")
+    with pg.expect_response("**/api/read"):
+        give(pg, "red")
+    pg.wait_for_timeout(100)
+    pg.go_back()
+    pg.wait_for_selector("body[data-screen=home]")
+    give(pg, "blue")
+    done(pg)
+    pg.wait_for_timeout(1500)
+    check("pages of a closed paper don't get onto the next one", pictures(pg), ["blue", "blue"])
+
+    pg = page()
+    pg.route("**/api/read", lambda r: r.fulfill(json={**r.fetch().json(), "cut": 2}))
+    give(pg, "blue")
+    done(pg)
+    check("a PDF that is too long says from which page, on screen and aloud",
+          pg.evaluate("[document.querySelector('.unclear').textContent, story.at(-1).text].map((t) => t.includes('২ নম্বর পাতা থেকে'))"), [True, True])
+
+
 def video(page, paper) -> None:
     button = lambda pg: (pg.locator("#film span").inner_text(), pg.locator("#film").is_enabled(), pg.locator("#video video").count())
     pg = page()
@@ -170,7 +223,7 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=[
             "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
-        for part in (questions_and_back, microphone_and_network, video):
+        for part in (questions_and_back, microphone_and_network, pdfs, video):
             run(part, browser)
         browser.close()
     check("no errors on the page", errors, [])

@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sarvamai.core.api_error import ApiError
 
-from app import main, sarvam
+from app import main, pdf, sarvam
 from tests.fake_sarvam import BANK, FAKES, SCAM
 
 JPG = b"\xff\xd8\xff" + b"0" * 50
@@ -86,6 +86,53 @@ def test_pdf_pages_are_shown_and_long_ones_cost_less(web, monkeypatch):
     assert web.post("/api/read", files={"file": _pdf(6)}).status_code == 200
     assert spent == [4, 6]  # 2 pages read twice, 6 pages read once
     assert web.post("/api/read", files={"file": _pdf(21)}).json()["code"] == "too_long"
+
+
+@pytest.mark.parametrize("line, count, kept", [("12 Jan 500 paid", 1600, 1500), ("x" * 900, 100, 66)])
+def test_a_long_pdf_is_cut_and_not_refused(web, monkeypatch, line, count, kept):
+    """It was read and paid for, and then /api/explain refused it, again at each new try."""
+    def long_paper(data, name, mime, pages=1):
+        return {"lines": [line] * count, "places": [{"page": i * pages // count, "rects": [[0, 0, 1, 1]]} for i in range(count)], "unsure": {1: ["12"], count: ["500"]},
+                "hidden": [{"page": pages - 1, "rects": [[0, 0, 1, 1]]}], "pages": [{"shape": 0.7, "turn": 0} for _ in range(pages)], "partial": False}
+    monkeypatch.setattr(sarvam, "read_paper", long_paper)
+    paper = web.post("/api/read", files={"file": _pdf(20)}).json()
+    assert (len(paper["lines"]), len(paper["places"]), list(paper["unsure"])) == (kept, kept, ["1"])
+    assert paper["cut"] == kept * 20 // count + 1  # the page of the first line that is left out
+    assert len(paper["pages"]) == 20 and paper["hidden"]  # every page is shown, and what is private stays covered
+    assert web.post("/api/explain", json={"lines": paper["lines"], "unsure": paper["unsure"]}).status_code == 200
+
+
+def test_a_paper_that_fits_is_not_cut(web):
+    paper = web.post("/api/read", files={"file": _pdf(20)}).json()
+    assert "cut" not in paper and len(paper["lines"]) == len(BANK)
+
+
+def _form(value: bytes) -> bytes:
+    """A PDF with one box that someone has typed in."""
+    look = b"/Tx BMC BT /F 12 Tf 4 8 Td (%s) Tj ET EMC" % value
+    parts = [b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]>>>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+             b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Annots[4 0 R]>>",
+             b"<</Type/Annot/Subtype/Widget/FT/Tx/T(a)/V(%s)/F 4/Rect[50 180 250 220]/P 3 0 R/AP<</N 5 0 R>>>>" % value,
+             b"<</Type/XObject/Subtype/Form/BBox[0 0 200 40]/Resources<</Font<</F 6 0 R>>>>/Length %d>>stream\n%s\nendstream" % (len(look), look),
+             b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    out, starts = b"%PDF-1.7\n", []
+    for n, part in enumerate(parts, 1):
+        starts.append(len(out))
+        out += b"%d 0 obj%s endobj\n" % (n, part)
+    table = b"".join(b"%010d 00000 n \n" % s for s in starts)
+    return out + b"xref\n0 7\n0000000000 65535 f \n%strailer<</Size 7/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (table, len(out))
+
+
+def test_sarvam_gets_what_was_typed_into_a_form(web, monkeypatch):
+    """Sarvam Vision doesn't see the boxes of a form, so a filled form was explained as an empty one."""
+    words = lambda data: pdf.pdfium.PdfDocument(data)[0].get_textpage().get_text_range()
+    sent = []
+    monkeypatch.setattr(sarvam, "read_paper", lambda data, *a: sent.append(data) or FAKES["read_paper"](data, *a))
+    form, plain = _form(b"Tk 5250"), _pdf(1)
+    for data in (form, plain):
+        assert web.post("/api/read", files={"file": data}).status_code == 200
+    assert "Tk 5250" not in words(form) and "Tk 5250" in words(sent[0])
+    assert sent[1] == plain  # any other PDF is sent as it is
 
 
 def test_only_samples_are_remembered(web, monkeypatch):

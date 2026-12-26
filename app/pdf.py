@@ -5,6 +5,7 @@ import io
 from threading import Lock
 
 import pypdfium2 as pdfium
+from pypdfium2.raw import FORMTYPE_NONE
 
 from .paper import PaperError
 
@@ -21,6 +22,23 @@ def _open(data: bytes) -> pdfium.PdfDocument:
 def page_count(data: bytes) -> int:
     with _lock, _open(data) as pdf:
         return len(pdf)
+
+
+def flat(data: bytes) -> bytes:
+    """A filled-in form as plain pages. Sarvam Vision doesn't see what someone typed into the boxes of a
+    form, so it read a filled form as an empty one. Any other PDF is left as it is."""
+    with _lock, _open(data) as pdf:
+        if pdf.get_formtype() == FORMTYPE_NONE:
+            return data
+        try:
+            pdf.init_forms()
+            for page in pdf:
+                page.flatten()
+            out = io.BytesIO()
+            pdf.save(out)
+        except pdfium.PdfiumError:
+            return data  # the pictures don't show the typed words either, so nothing private is left uncovered
+    return out.getvalue()
 
 
 def page_images(data: bytes) -> list[str | None]:
