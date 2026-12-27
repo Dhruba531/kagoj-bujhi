@@ -127,7 +127,7 @@ Three earlier sets of 24 questions about days and hours gave 36, 34 and 31 of 48
 - It explained a filled-in PDF form as an empty one, because Sarvam Vision does not see what was typed into the boxes. The form is now turned into plain pages first.
 - It read a very long PDF and then refused to explain it.
 
-The cases are in `tests/`: 863 offline tests, which need no key. In repeated runs on the worst papers, 3 scam letters were flagged 27 times out of 27, prescriptions gave no dose 10 times out of 10, and a school notice with a merchant number was left alone 7 times out of 7.
+The cases are in `tests/`: 864 offline tests, which need no key. In repeated runs on the worst papers, 3 scam letters were flagged 27 times out of 27, prescriptions gave no dose 10 times out of 10, and a school notice with a merchant number was left alone 7 times out of 7.
 
 **What is still weak**
 
@@ -189,11 +189,11 @@ uv run --env-file .env python -m scripts.try_live --voice   # 6 sample papers th
 uv run python -m tests.fake_sarvam                          # the page with fake replies, on port 8001
 ```
 
-To host it on Hugging Face, create a Docker Space, push this repo, and add `SARVAM_API_KEY` as a secret. Set `DAILY_CALL_CAP` to change the daily limit.
+To host it, use any service that builds a Dockerfile, and add `SARVAM_API_KEY` as a secret variable there. The app listens on `PORT`, or on 7860 if that is not set. Set `DAILY_CALL_CAP` to change the daily limit. Run only one copy: the limits are counted in memory, so they also start again when the server restarts or wakes from sleep. Hugging Face needs a paid plan for a Docker Space.
 
 To use Sarvam's latest TTS model, set `TTS_MODEL` and `TTS_SPEAKER` to the names Sarvam gave you. Long text is sent in parts, and English short forms such as CBC are spelled in Bangla first. If that model fails or your access ends, `bulbul:v3` speaks instead.
 
-Visitors are told apart by the last public address in `X-Forwarded-For`, because a visitor can make up the earlier ones. This has not been tried on Hugging Face yet. After hosting, open the app from two networks and check that one can still use it after the other has reached its limit.
+Visitors are told apart by the last public address in `X-Forwarded-For`, because a visitor can make up the earlier ones. On Railway the app uses `X-Real-IP` instead. Neither has been tried on a real host yet. After hosting, open the app from two networks and check that one can still use it after the other has reached its limit.
 
 ## Sample papers
 

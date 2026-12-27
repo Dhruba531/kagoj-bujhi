@@ -7,4 +7,5 @@ RUN uv sync --frozen --no-dev
 COPY app ./app
 USER user
 EXPOSE 7860
-CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860"]
+# Railway and some other hosts choose the port.
+CMD ["sh", "-c", "exec .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

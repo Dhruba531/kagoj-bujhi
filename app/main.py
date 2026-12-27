@@ -38,6 +38,7 @@ MAX_LINES, MAX_LETTERS = 1500, 60_000  # of one paper, for Sarvam 105B
 PER_MINUTE = 90  # one paper takes about 10: read, explain, and a sound for each sentence
 DAILY_CAP = int(os.environ.get("DAILY_CALL_CAP", "600"))  # very roughly 200 to 300 credits a day
 VISITOR_SHARE = 3  # one visitor can use a third of that, about 12 papers, so nobody can use up everyone's day
+ON_RAILWAY = "RAILWAY_PROJECT_ID" in os.environ  # Railway sets this itself
 STATIC = Path(__file__).parent / "static"
 SAMPLES = {hashlib.sha256(f.read_bytes()).hexdigest() for f in (STATIC / "samples").glob("*.jpg")}
 
@@ -112,11 +113,13 @@ def _address(text: str):
 def _visitor(request: Request) -> str:
     """The visitor's address. X-Forwarded-For counts only if a proxy on a private network, such as
     Hugging Face's, passed the request on. A proxy adds the real address at the end; anything
-    before that can be made up by the visitor, so the last public address is used."""
+    before that can be made up by the visitor, so the last public address is used. Railway gives the
+    address in X-Real-IP and promises nothing about X-Forwarded-For, so there only X-Real-IP counts."""
     peer = request.client.host if request.client else ""
     ip = _address(peer)
     if ip is None or not ip.is_global:
-        chain = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+        header = "x-real-ip" if ON_RAILWAY else "x-forwarded-for"
+        chain = ",".join(request.headers.getlist(header)).split(",")
         ip = next((a for a in map(_address, reversed(chain)) if a and a.is_global), ip)
     if ip is None:
         return peer

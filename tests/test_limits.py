@@ -57,6 +57,15 @@ def test_a_made_up_address_does_not_reset_the_limit(web, monkeypatch):  # noqa: 
     assert [send(f"2a01:4f8:1:2::{i}").status_code for i in range(3)] == [200, 200, 429]  # one home, many addresses
 
 
+def test_on_railway_only_its_own_header_counts(web, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(main, "PER_MINUTE", 2)
+    monkeypatch.setattr(main, "ON_RAILWAY", True)
+    client = TestClient(main.app, client=("100.64.0.3", 1))
+    send = lambda real, chain: client.post("/api/speak", json={"text": "ক"}, headers={"X-Real-IP": real, "X-Forwarded-For": chain}).status_code
+    assert [send("103.4.5.6", f"8.8.{i}.1") for i in range(3)] == [200, 200, 429]
+    assert send("103.4.5.7", "8.8.0.1") == 200  # someone else
+
+
 def test_one_visitor_cannot_use_up_the_day(web, monkeypatch):  # noqa: F811
     monkeypatch.setattr(main, "DAILY_CAP", 9)
     send = _from("10.0.0.7", monkeypatch)
