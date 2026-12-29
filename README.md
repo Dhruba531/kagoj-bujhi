@@ -14,6 +14,8 @@ Take a photo of an official paper. Hear in simple Bangla what it says, what you 
 
 Built with Sarvam AI for the Sarvam Year-End Hackathon.
 
+**[Watch the 15-second demo](https://github.com/Dhruba531/kagoj-bujhi/blob/main/demo/checkpoint-2.mp4)**: the app explains a sample bank notice aloud.
+
 ## The problem
 
 Bank notices, land papers, hospital bills and government letters in Bangladesh are written in formal Bangla or in English. Many people, especially older people, cannot tell what a paper wants from them. They pay someone to read it, wait for a relative, or miss a deadline.
