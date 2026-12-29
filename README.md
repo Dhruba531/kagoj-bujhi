@@ -14,7 +14,7 @@ Take a photo of an official paper. Hear in simple Bangla what it says, what you 
 
 Built with Sarvam AI for the Sarvam Year-End Hackathon.
 
-**[Watch the 15-second demo](https://github.com/Dhruba531/kagoj-bujhi/blob/main/demo/checkpoint-2.mp4)**: the app explains a sample bank notice aloud.
+**[Try it live](https://kagoj-bujhi-production.up.railway.app)** (it sleeps when idle, so refresh once if the first visit fails) · **[Watch the 2-minute demo](https://github.com/Dhruba531/kagoj-bujhi/blob/main/demo/checkpoint-2.mp4)**
 
 ## The problem
 
